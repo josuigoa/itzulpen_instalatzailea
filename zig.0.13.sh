@@ -1,0 +1,1 @@
+/home/josu/development/zig-linux-x86_64/zig $@
