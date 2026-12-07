@@ -1,0 +1,1 @@
+../zig.0.13.sh build -Doptimize=ReleaseSmall -Dcpu=baseline
