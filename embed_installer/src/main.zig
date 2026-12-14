@@ -30,8 +30,10 @@ pub fn main() !void {
     _ = try installer_file.chmod(0x777);
     installer_file.close();
 
+    const args = try std.process.argsAlloc(std.heap.page_allocator);
     const exec_installer_argv = [_][]const u8{
         extract_path,
+        try std.mem.join(std.heap.page_allocator, " ", args[1..])
     };
     _ = try std.process.Child.run(.{
         .allocator = std.heap.page_allocator, 
