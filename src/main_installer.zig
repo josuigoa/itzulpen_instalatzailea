@@ -17,82 +17,107 @@ pub const App = struct {
 pub fn main() !void {
     comptime data.comptime_checks();
 
-    const game_path = installation_finder.find_installation() orelse "";
+    const args = try std.process.argsAlloc(std.heap.page_allocator);
+    const data_languages = data.get_languages();
 
-    var init_data = ui.InitData{
-        .options = .{ .Size = 0 },
-    };
-    ui.Init(&init_data) catch {
-        std.debug.print("Error initializing LibUI: {s}\n", .{init_data.get_error()});
-        init_data.free_error();
-        return;
-    };
-    defer ui.Uninit();
-
-    const window_width = 400;
-    const window_height = 160;
-
-    const main_window = try ui.Window.New("Itzulpen instalatzailea", window_width, window_height, .hide_menubar);
-    main_window.SetMargined(true);
-    main_window.as_control().Show();
-    main_window.OnClosing(void, on_closing, null);
-
-    const v_box = try ui.Box.New(.Vertical);
-    v_box.SetPadded(true);
-    main_window.SetChild(v_box.as_control());
-
-    const game_name = data.get_game_names()[0];
-
-    const installer_text: utils.string = if (std.mem.eql(u8, "", game_path))
-        "Ez da instalaziorik aurkitu, bilatu zuk mesedez."
-    else
-        "Ondorengo bidean aurkitu da instalazioa, egiaztatu zuzena ote den.";
-    const label_text = try utils.concat(&.{ "[", game_name, "] jokoa euskaratzeko instalatzailea\n", installer_text });
-    const label = try ui.Label.New(@ptrCast(label_text));
-    v_box.Append(label.as_control(), .dont_stretch);
-
-    const bide_box = try ui.Box.New(.Horizontal);
-    bide_box.SetPadded(true);
-    v_box.Append(bide_box.as_control(), .dont_stretch);
-
-    const install_path_entry = try ui.Entry.New(ui.Entry.Type.Entry);
-    bide_box.Append(install_path_entry.as_control(), .stretch);
-
-    const find_btn = try ui.Button.New("Bilatu");
-    bide_box.Append(find_btn.as_control(), .dont_stretch);
-
-    const language_combobox = try ui.Combobox.New();
-    var select_language = false;
-    if (data.get_languages()) |languages| {
-        select_language = true;
-        const combo_label = try ui.Label.New("Ordezkatzeko hizkuntza");
-        v_box.Append(combo_label.as_control(), .dont_stretch);
-        for (languages) |lang| {
-            if (!std.mem.eql(u8, lang, ""))
-                language_combobox.Append(lang);
+    if (args.len > 1) {
+        // ez deck 13
+        const arg_path = args[1];
+        var lang_ind:usize = 0;
+        if (args.len > 2) {
+            const arg_lang = args[2];
+            if (data_languages) |languages| {
+                for (languages, 0..) |lang, ind| {
+                    if (std.mem.eql(u8, lang, arg_lang))
+                        lang_ind = ind;
+                }
+            }
         }
-        v_box.Append(language_combobox.as_control(), .dont_stretch);
+        if (data.install_translation(arg_path, lang_ind)) |_| {
+            std.process.exit(0);
+        } else |err| {
+            std.debug.print("Instalatzerakoan errorea: {}\n", .{err});
+            std.process.exit(1);
+        }
+    } else {
+
+        const game_path = installation_finder.find_installation() orelse "";
+
+        var init_data = ui.InitData{
+            .options = .{ .Size = 0 },
+        };
+        ui.Init(&init_data) catch {
+            std.debug.print("Error initializing LibUI: {s}\n", .{init_data.get_error()});
+            init_data.free_error();
+            return;
+        };
+        defer ui.Uninit();
+
+        const window_width = 400;
+        const window_height = 160;
+
+        const main_window = try ui.Window.New("Itzulpen instalatzailea", window_width, window_height, .hide_menubar);
+        main_window.SetMargined(true);
+        main_window.as_control().Show();
+        main_window.OnClosing(void, on_closing, null);
+
+        const v_box = try ui.Box.New(.Vertical);
+        v_box.SetPadded(true);
+        main_window.SetChild(v_box.as_control());
+
+        const game_name = data.get_game_names()[0];
+
+        const installer_text: utils.string = if (std.mem.eql(u8, "", game_path))
+            "Ez da instalaziorik aurkitu, bilatu zuk mesedez."
+        else
+            "Ondorengo bidean aurkitu da instalazioa, egiaztatu zuzena ote den.";
+        const label_text = try utils.concat(&.{ "[", game_name, "] jokoa euskaratzeko instalatzailea\n", installer_text });
+        const label = try ui.Label.New(@ptrCast(label_text));
+        v_box.Append(label.as_control(), .dont_stretch);
+
+        const bide_box = try ui.Box.New(.Horizontal);
+        bide_box.SetPadded(true);
+        v_box.Append(bide_box.as_control(), .dont_stretch);
+
+        const install_path_entry = try ui.Entry.New(ui.Entry.Type.Entry);
+        bide_box.Append(install_path_entry.as_control(), .stretch);
+
+        const find_btn = try ui.Button.New("Bilatu");
+        bide_box.Append(find_btn.as_control(), .dont_stretch);
+
+        const language_combobox = try ui.Combobox.New();
+        var select_language = false;
+        if (data_languages) |languages| {
+            select_language = true;
+            const combo_label = try ui.Label.New("Ordezkatzeko hizkuntza");
+            v_box.Append(combo_label.as_control(), .dont_stretch);
+            for (languages) |lang| {
+                if (!std.mem.eql(u8, lang, ""))
+                    language_combobox.Append(lang);
+            }
+            v_box.Append(language_combobox.as_control(), .dont_stretch);
+        }
+
+        const install_btn = try ui.Button.New("Instalatu");
+        v_box.Append(install_btn.as_control(), .dont_stretch);
+
+        install_path_entry.SetText(@ptrCast(game_path));
+
+        var app = App{
+            .window = main_window,
+            .install_path_entry = install_path_entry,
+            .select_language = select_language,
+            .language_combobox = language_combobox,
+            .install_btn = install_btn,
+        };
+
+        check_intall_path_empty(&app);
+        install_path_entry.OnChanged(App, on_path_changed, &app);
+        find_btn.OnClicked(App, get_folder, &app);
+        install_btn.OnClicked(App, install_translation, &app);
+
+        ui.Main();
     }
-
-    const install_btn = try ui.Button.New("Instalatu");
-    v_box.Append(install_btn.as_control(), .dont_stretch);
-
-    install_path_entry.SetText(@ptrCast(game_path));
-
-    var app = App{
-        .window = main_window,
-        .install_path_entry = install_path_entry,
-        .select_language = select_language,
-        .language_combobox = language_combobox,
-        .install_btn = install_btn,
-    };
-
-    check_intall_path_empty(&app);
-    install_path_entry.OnChanged(App, on_path_changed, &app);
-    find_btn.OnClicked(App, get_folder, &app);
-    install_btn.OnClicked(App, install_translation, &app);
-
-    ui.Main();
 }
 
 pub fn on_closing(_: *ui.Window, _: ?*void) ui.Window.ClosingAction {

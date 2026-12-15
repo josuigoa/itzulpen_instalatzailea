@@ -1,4 +1,5 @@
 .zig-cache/
 zig-out/
+embed_installer/src/installer
 
 src/data

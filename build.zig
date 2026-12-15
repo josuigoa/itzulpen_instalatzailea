@@ -12,34 +12,8 @@ pub fn build(b: *std.Build) !void {
         });
         const optimize = b.standardOptimizeOption(.{});
         const target = b.standardTargetOptions(.{});
-
-        const libui = b.dependency("libui", .{
-            .target = target,
-            .optimize = optimize,
-        });
-
-        const ui_artifact = libui.artifact("ui");
-
-        // Re-export libui artifact
-        b.installArtifact(ui_artifact);
-
-        const ui_module = b.addModule("ui", .{
-            .root_source_file = .{
-                .src_path = .{
-                    .owner = b,
-                    .sub_path = "lib/ui.zig",
-                },
-            },
-        });
-
-        const utils_module = b.addModule("utils", .{
-            .root_source_file = .{
-                .src_path = .{
-                    .owner = b,
-                    .sub_path = "src/utils.zig",
-                },
-            },
-        });
+        
+        const isArm =  target.result.cpu.arch != std.Target.Cpu.Arch.x86_64;
 
         const exe = b.addExecutable(.{
             .name = "installer",
@@ -53,44 +27,83 @@ pub fn build(b: *std.Build) !void {
             .optimize = optimize,
         });
 
-        exe.subsystem = std.Target.SubSystem.Windows;
-        exe.root_module.addImport("utils", utils_module);
-        exe.root_module.addImport("ui", ui_module);
-        exe.linkLibrary(ui_artifact);
 
-        const zigimg_module = b.dependency("zigimg", .{
-            .target = target,
-            .optimize = optimize,
-        });
-        exe.root_module.addImport("zigimg", zigimg_module.module("zigimg"));
-
-        if (target.result.isDarwin()) {
-            @import("macos_sdk").addPaths(ui_artifact);
-            ui_artifact.linkFramework("AppKit");
-            ui_artifact.linkFramework("Foundation");
-            exe.linkSystemLibrary("objc");
-
-            @import("macos_sdk").addPaths(exe);
-            exe.linkFramework("AppKit");
-            exe.linkFramework("Foundation");
-            exe.linkFramework("ApplicationServices");
-            exe.linkFramework("ColorSync");
-            exe.linkFramework("CoreGraphics");
-            exe.linkFramework("CoreText");
-            exe.linkFramework("CoreServices");
-            exe.linkFramework("CoreFoundation");
-            exe.linkFramework("CFNetwork");
-            exe.linkFramework("ImageIO");
-        } else if (target.result.os.tag == .windows) {
-            exe.addWin32ResourceFile(.{
-                .file = .{
+        if (isArm) {
+            // deustarako balio ez duen 'ui' modulo bat gehitu, batez ere konpilatzailea engainatzeko
+            // android gailuetan ez-deck-13 pluginaren bidez instalatuko dela suposatuz, ez baitu UIrik beharko
+            const ui_module = b.addModule("ui", .{
+                .root_source_file = .{
                     .src_path = .{
                         .owner = b,
-                        .sub_path = "src/windows/resources.rc",
+                        .sub_path = "lib/stub_ui.zig",
                     },
                 },
             });
+            // glibc-ren aurka dinamikoki konpilatzeko
+            exe.root_module.link_libc = true;
+            exe.root_module.addImport("ui", ui_module);
+        } else {
+            const libui = b.dependency("libui", .{
+                .target = target,
+                .optimize = optimize,
+            });
+
+            const ui_artifact = libui.artifact("ui");
+
+            // Re-export libui artifact
+            b.installArtifact(ui_artifact);
+            exe.linkLibrary(ui_artifact);
+
+            const ui_module = b.addModule("ui", .{
+                .root_source_file = .{
+                    .src_path = .{
+                        .owner = b,
+                        .sub_path = "lib/ui.zig",
+                    },
+                },
+            });
+            exe.root_module.addImport("ui", ui_module);
+
+            if (target.result.isDarwin()) {
+                @import("macos_sdk").addPaths(ui_artifact);
+                ui_artifact.linkFramework("AppKit");
+                ui_artifact.linkFramework("Foundation");
+                exe.linkSystemLibrary("objc");
+
+                @import("macos_sdk").addPaths(exe);
+                exe.linkFramework("AppKit");
+                exe.linkFramework("Foundation");
+                exe.linkFramework("ApplicationServices");
+                exe.linkFramework("ColorSync");
+                exe.linkFramework("CoreGraphics");
+                exe.linkFramework("CoreText");
+                exe.linkFramework("CoreServices");
+                exe.linkFramework("CoreFoundation");
+                exe.linkFramework("CFNetwork");
+                exe.linkFramework("ImageIO");
+            } else if (target.result.os.tag == .windows) {
+                exe.addWin32ResourceFile(.{
+                    .file = .{
+                        .src_path = .{
+                            .owner = b,
+                            .sub_path = "src/windows/resources.rc",
+                        },
+                    },
+                });
+            }
         }
+
+        const utils_module = b.addModule("utils", .{
+            .root_source_file = .{
+                .src_path = .{
+                    .owner = b,
+                    .sub_path = "src/utils.zig",
+                },
+            },
+        });
+
+        exe.subsystem = std.Target.SubSystem.Windows;
+        exe.root_module.addImport("utils", utils_module);
 
         exe.step.dependOn(&cp_cmd.step);
 

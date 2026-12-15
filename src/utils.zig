@@ -25,15 +25,20 @@ pub fn apply_separator(path: string) !string {
 }
 
 pub fn look_for_dir(base_path: string, dir_name: string) !string {
-    const base_dir = try std.fs.openDirAbsolute(base_path, std.fs.Dir.OpenDirOptions{
+    const base_dir = std.fs.openDirAbsolute(base_path, std.fs.Dir.OpenDirOptions{
         .access_sub_paths = true,
         .iterate = true,
-        .no_follow = true,
-    });
+    }) catch |e| {
+        std.debug.print("openDirAbsolute errorea: [{s}] [{?}].\n", .{base_path, e});
+        return "";
+    };
 
     var iter = base_dir.iterate();
     while (true) {
-        const entry = try iter.next();
+        const entry = iter.next() catch |e| {
+            std.debug.print("iter.next() errorea: [{?}].\n", .{e});
+            return e;
+        };
         if (entry == null) {
             break;
         }

@@ -11,10 +11,6 @@
             .url = "https://github.com/josuigoa/libui-ng/archive/1b4c5b6aeb7718760d172a42e0337bd14e1e534c.tar.gz",
             .hash = "1220284cb7954c8ea860ed31d36f54db7a05005474651eb894bd075accfe7f16cc44",
         },
-        .zigimg = .{
-            .url = "https://github.com/zigimg/zigimg/archive/cbb0c64caffd5b02863aadd62bab48cef7f86ceb.tar.gz",
-            .hash = "1220c0980dc05816b12a8188546b4847bcf38e5e99defc0ea79a8d6bd4809049a029",
-        },
         .macos_sdk = .{
             .url = "https://github.com/mitchellh/zig-build-macos-sdk/archive/a4ea24f105902111633c6ae9f888b676ac5e36df.tar.gz",
             .hash = "12209cc9ee372456eda52b71cf9ae77dcc707fa42c9f9d68996b5bf7495b53229c2e",
